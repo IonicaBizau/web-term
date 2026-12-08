@@ -1,32 +1,20 @@
-div {
-    border: 0;
+html, body {
+    margin: 0;
     padding: 0;
-    margin: 0 0 0 0;
+    height: 100%;
+    overflow: hidden;
+    background: #000000;
 }
 
-div.terminal > div {
-    white-space: nowrap;
-    font-family: "Monaco", monospace;
-    font-weight: normal;
-}
-
-div.terminal > div > span {
-    display: inline-block;
-}
-
-.terminal {
-    font-family: monospace;
-    font-size: 14px;
-    color: #f0f0f0;
-    background: #1A1A1A;
+.container {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     bottom: 0;
+    background: #000000;
 }
 
-.reverse-video {
-    color: #000;
-    background: #f0f0f0;
+.container .xterm {
+    height: 100%;
 }

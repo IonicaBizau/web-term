@@ -1,160 +1,120 @@
-if (typeof require === "function") {
-    var $ = require("./jquery")
-      , Terminal = require("./term")
-      ;
-}
-
 (function ($) {
-    var EventEmitter = Terminal.EventEmitter;
 
     blm("Do you really want to leave? You will lose this terminal session.");
 
-    // Text size plugin
-    $.fn.textSize = function () {
-        var $self = this;
+    var COLOR_NAMES = [
+        "black", "red", "green", "yellow", "blue", "magenta", "cyan", "white"
+      , "brightBlack", "brightRed", "brightGreen", "brightYellow"
+      , "brightBlue", "brightMagenta", "brightCyan", "brightWhite"
+    ];
 
-        function getOuterDimensions (elementDOM, row) {
-            row = row || elementDOM;
-            var boundingBox = elementDOM.getBoundingClientRect()
-              , rowBouding = row.getBoundingClientRect()
-              , width = boundingBox.width
-              , height = rowBouding.height
-              , computed = getComputedStyle(elementDOM)
-              , computedRow = getComputedStyle(row)
-              ;
-
-            width = width + parseInt(computed.marginRight) + parseInt(computed.marginLeft);
-            height = height + parseInt(computedRow.marginTop) + parseInt(computedRow.marginBottom);
-
-            return {
-                width: width,
-                height: height
-            }
-        }
-
-        var row = $(".terminal > div:eq(1)");
-        if (row.length && row.height() < 30) {
-            row = row.get(0);
-        } else {
-            row = null;
-        }
-
-        var span = document.createElement("span");
-        var newContent = document.createTextNode("o");
-        span.appendChild(newContent);
-        var domEl = $self.get(0);
-        domEl && domEl.children && domEl.children.length && domEl.children[0].appendChild(span);
-
-        var charSize = getOuterDimensions(span, row);
-        var targetSize = getOuterDimensions($self.get(0));
-
-        span.remove();
-
-        return {
-            x: Math.floor(targetSize.width / charSize.width)
-          , y: Math.floor(targetSize.height / charSize.height)
+    /**
+     * Converts the web-term color settings into a xterm.js theme.
+     */
+    function getTheme (colors) {
+        colors = colors || {};
+        var theme = {
+            background: colors.background || "#000000"
+          , foreground: colors.foreground || "#f0f0f0"
         };
-    };
+        theme.cursor = theme.foreground;
+        (colors.palette || []).slice(0, 16).forEach(function (color, i) {
+            theme[COLOR_NAMES[i]] = color;
+        });
+        return theme;
+    }
 
     // Web Term plugin
     $.fn.webTerm = function () {
         var $self = this;
-        var term = new EventEmitter;
-        var inherits = Terminal.inherits;
+        var socket = null;
+        var term = null;
+        var fitAddon = null;
 
-        term.updateSize = function () {
-            var tSize = $(".terminal").textSize();
-            term.w.cols = tSize.x || Terminal.geometry[0];
-            term.w.rows = tSize.y || Terminal.geometry[1];
-
-            term.socket.emit("resize", term.w.cols, term.w.rows);
-            term.tab.resize(term.w.cols, term.w.rows);
-        };
+        function fit () {
+            if (!fitAddon) { return; }
+            try {
+                fitAddon.fit();
+            } catch (e) {}
+        }
 
         var _resizeTimer = null;
         $(window).on("resize", function () {
             clearTimeout(_resizeTimer);
-            _resizeTimer = setTimeout(term.updateSize, 100);
+            _resizeTimer = setTimeout(fit, 100);
         });
 
-        function openTerm(options) {
-            term.socket = io.connect({
+        function applySettings (settings) {
+            settings = settings || {};
+            var general = settings.general || {};
+            if (general.font_size) {
+                term.options.fontSize = parseInt(general.font_size, 10) || term.options.fontSize;
+            }
+            term.options.drawBoldTextInBrightColors = !!general.boldAsBright;
+            if (settings.colors) {
+                term.options.theme = getTheme(settings.colors);
+                $self.css("background", term.options.theme.background);
+            }
+            fit();
+        }
+
+        function openTerm (options) {
+            socket = io.connect({
                 query: location.search.substring(1)
             });
 
-            // Initialize ui
-            /// Create the window
-            var win = term.w = new EventEmitter;
-            win.$ = $self;
-            win.$.addClass("webTerm-window");
+            $self.addClass("webTerm-window");
 
-            win.bind = function () {
-                win.$.on("mousedown", function(ev) {
-                    term.tab.focus();
-                });
-            };
+            term = new Terminal({
+                cursorBlink: true
+              , fontFamily: "Monaco, Menlo, \"DejaVu Sans Mono\", monospace"
+              , theme: getTheme(options.colors)
+            });
 
-            var $bar = $("<div>").addClass("bar");
-            var $button = $("<div>").addClass("grip");
-            var $title = $("<div>").addClass("title");
+            fitAddon = new FitAddon.FitAddon();
+            term.loadAddon(fitAddon);
+            term.open($self.get(0));
+            applySettings(options);
 
-            $self.append($bar);
-            $bar.append($title);
+            // Keep the pty size in sync with the terminal size
+            term.onResize(function (size) {
+                socket.emit("resize", size.cols, size.rows);
+            });
 
-            /// Create the tab
-            var colors = options.colors;
-            colors.palette[16] = colors.background || '#000000';
-            colors.palette[17] = colors.foreground || '#f0f0f0';
-            var tab = term.tab = Terminal.call(term, {
-                cols: win.cols
-              , rows: win.rows
-              , colors: colors.palette
-              , boldAsBright: options.general.boldAsBright || false
+            // Keyboard input (including mobile/IME input) -> server
+            term.onData(function (data) {
+                socket.emit("dataToServer", data);
+            });
+
+            // Focus the terminal on tap/click so that mobile
+            // browsers show the virtual keyboard
+            $self.on("mousedown touchend", function () {
+                term.focus();
             });
 
             // Create the terminal
-            term.socket.emit("create", win.cols, win.rows, function(err, data) {
-                if (err) return self._destroy();
-                term.emit("open tab", term);
-                term.emit("open");
-                term.updateSize();
-            });
-
-            // Listen for connect
-            term.socket.on("connect", function() {
-                term.emit("connect");
+            socket.emit("create", term.cols, term.rows, function (err) {
+                if (err) { return; }
+                fit();
+                socket.emit("resize", term.cols, term.rows);
             });
 
             // Listen for data
-            term.socket.on("data", function(data) {
-                tab.write(data);
+            socket.on("data", function (data) {
+                term.write(data);
             });
 
             // Listen for kill event
-            term.socket.on("kill", function() {
-                window.close()
+            socket.on("kill", function () {
+                window.close();
             });
 
-            function updateSettings(err, settings) {
-                // TODO Update colors
-                $(".terminal").css("font-size", settings.general.font_size);
-                term.updateSize();
-            }
-
-            term.socket.on("terminalSettings", updateSettings);
-
-
-            tab.open(win.$.get(0));
-            tab.focus();
-            tab.on("data", function (data) {
-                term.socket.emit("dataToServer", data);
+            socket.on("terminalSettings", function (err, settings) {
+                if (err) { return; }
+                applySettings(settings);
             });
 
-            win.bind();
-
-            term.emit("load");
-            term.emit("open");
-            updateSettings(null, options);
+            term.focus();
         }
 
         // Open the terminal
