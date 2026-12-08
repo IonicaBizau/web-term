@@ -2,12 +2,13 @@
 
 You can see below the API reference of this module.
 
-### `WebTerm(options)`
+### `WebTerm(options)` <sup><small><kbd>function</kbd></small></sup>
+
 Creates a new `WebTerm` instance.
 
 #### Params
-
 - **Object** `options`: Creates a new terminal instance:
+
  - `cols` (Number): The number of columns.
  - `rows` (Number): The number of rows.
  - `cwd` (String): The current working directory (default: the home directory).
@@ -20,46 +21,48 @@ Creates a new `WebTerm` instance.
 - **Terminal** The terminal instance.
 - **WebTerm** The `WebTerm` instance.
 
-### `sendTerminalSettings(callback)`
+### `sendTerminalSettings(callback)` <sup><small><kbd>function</kbd></small></sup>
+
 Sends the terminal settings accross the sockets.
 
 #### Params
-
 - **Function** `callback`: The callback function.
 
-### `_watchConfig()`
+### `_watchConfig()` <sup><small><kbd>function</kbd></small></sup>
+
 Watches the config file for changes.
 
-### `readSettings(callback)`
+### `readSettings(callback)` <sup><small><kbd>function</kbd></small></sup>
+
 Reads the settings from the config file.
 
 #### Params
-
 - **Function** `callback`: The callback function.
 
-### `writeSettings(data, callback)`
+### `writeSettings(data, callback)` <sup><small><kbd>function</kbd></small></sup>
+
 Writes the settings in the config file.
 
 #### Params
-
 - **Object** `data`: The new settings.
 - **Function** `callback`: The callback function.
 
-### `data(data)`
+### `data(data)` <sup><small><kbd>function</kbd></small></sup>
+
 Writes data in the `WebTerm` instance.
 
 #### Params
-
 - **Buffer** `data`: The buffer to write.
 
-### `kill()`
+### `kill()` <sup><small><kbd>function</kbd></small></sup>
+
 Destroys the `WebTerm` instance.
 
-### `resize(cols, rows)`
+### `resize(cols, rows)` <sup><small><kbd>function</kbd></small></sup>
+
 Resizes the terminal.
 
 #### Params
-
 - **Number** `cols`: The number of columns.
 - **Number** `rows`: The number of rows.
 
